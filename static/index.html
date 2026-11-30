@@ -1,0 +1,517 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>FinAudit AI — Forensic Statement & Document Auditor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --card-bg: rgba(17, 24, 39, 0.75);
+      --card-border: rgba(255, 255, 255, 0.08);
+      --card-hover: rgba(255, 255, 255, 0.12);
+      --primary: #6366f1;
+      --primary-glow: rgba(99, 102, 241, 0.35);
+      --success: #10b981;
+      --warning: #f59e0b;
+      --danger: #ef4444;
+      --text: #f3f4f6;
+      --text-muted: #9ca3af;
+      --font-main: 'Plus Jakarta Sans', sans-serif;
+      --font-mono: 'JetBrains Mono', monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background-color: var(--bg);
+      background-image: 
+        radial-gradient(at 0% 0%, rgba(99, 102, 241, 0.15) 0px, transparent 50%),
+        radial-gradient(at 100% 100%, rgba(16, 185, 129, 0.12) 0px, transparent 50%);
+      color: var(--text);
+      font-family: var(--font-main);
+      min-height: 100vh;
+      padding: 24px;
+    }
+
+    .container { max-width: 1280px; margin: 0 auto; }
+
+    header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding-bottom: 24px;
+      border-bottom: 1px solid var(--card-border);
+      margin-bottom: 28px;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 14px; }
+    .brand-icon {
+      width: 48px;
+      height: 48px;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border-radius: 12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 24px;
+      box-shadow: 0 0 20px var(--primary-glow);
+    }
+    .brand h1 { font-size: 22px; font-weight: 800; letter-spacing: -0.5px; }
+    .brand p { font-size: 13px; color: var(--text-muted); }
+
+    .header-badges { display: flex; gap: 8px; flex-wrap: wrap; }
+    .badge {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 5px 10px;
+      border-radius: 20px;
+      background: rgba(255, 255, 255, 0.05);
+      border: 1px solid var(--card-border);
+      color: var(--text-muted);
+      font-family: var(--font-mono);
+    }
+    .badge-primary { background: rgba(99, 102, 241, 0.15); color: #a5b4fc; border-color: rgba(99, 102, 241, 0.3); }
+
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-bottom: 28px; }
+    @media (max-width: 900px) { .grid-2 { grid-template-columns: 1fr; } }
+
+    .card {
+      background: var(--card-bg);
+      backdrop-filter: blur(16px);
+      border: 1px solid var(--card-border);
+      border-radius: 16px;
+      padding: 24px;
+      transition: border-color 0.2s;
+    }
+    .card:hover { border-color: var(--card-hover); }
+
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      margin-bottom: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 10px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      border: none;
+      transition: all 0.2s;
+      text-decoration: none;
+    }
+    .btn-primary {
+      background: #6366f1;
+      color: #fff;
+      box-shadow: 0 4px 14px var(--primary-glow);
+    }
+    .btn-primary:hover { background: #4f46e5; transform: translateY(-1px); }
+    .btn-secondary {
+      background: rgba(255, 255, 255, 0.08);
+      color: #fff;
+      border: 1px solid var(--card-border);
+    }
+    .btn-secondary:hover { background: rgba(255, 255, 255, 0.15); }
+
+    .dropzone {
+      border: 2px dashed rgba(255, 255, 255, 0.15);
+      border-radius: 12px;
+      padding: 24px;
+      text-align: center;
+      cursor: pointer;
+      transition: all 0.2s;
+      margin-bottom: 16px;
+    }
+    .dropzone:hover {
+      border-color: #6366f1;
+      background: rgba(99, 102, 241, 0.05);
+    }
+
+    .input-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+    .form-group label { display: block; font-size: 11px; color: var(--text-muted); margin-bottom: 5px; font-weight: 600; }
+    .form-group input, .form-group textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      background: rgba(0, 0, 0, 0.3);
+      border: 1px solid var(--card-border);
+      color: #fff;
+      font-family: var(--font-mono);
+      font-size: 12px;
+    }
+    .form-group input:focus, .form-group textarea:focus { outline: none; border-color: #6366f1; }
+
+    /* KPI Cards */
+    .kpi-row {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+    .kpi-card {
+      background: var(--card-bg);
+      border: 1px solid var(--card-border);
+      border-radius: 14px;
+      padding: 18px;
+    }
+    .kpi-label { font-size: 11px; font-weight: 600; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+    .kpi-val { font-size: 22px; font-weight: 800; margin-top: 6px; font-family: var(--font-mono); }
+    .kpi-sub { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
+
+    .grade-a { color: #10b981; }
+    .grade-b { color: #f59e0b; }
+    .grade-c { color: #f97316; }
+    .grade-d { color: #ef4444; }
+
+    /* Findings Table */
+    .table-container {
+      overflow-x: auto;
+      margin-top: 14px;
+      border-radius: 10px;
+      border: 1px solid var(--card-border);
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    th {
+      background: rgba(255, 255, 255, 0.03);
+      padding: 12px 14px;
+      text-align: left;
+      font-weight: 600;
+      color: var(--text-muted);
+      border-bottom: 1px solid var(--card-border);
+    }
+    td {
+      padding: 12px 14px;
+      border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+      font-family: var(--font-mono);
+    }
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: rgba(255, 255, 255, 0.02); }
+
+    .pill {
+      font-size: 10px;
+      font-weight: 700;
+      padding: 3px 8px;
+      border-radius: 12px;
+      display: inline-block;
+    }
+    .pill-critical { background: rgba(239, 68, 68, 0.2); color: #fca5a5; border: 1px solid rgba(239, 68, 68, 0.4); }
+    .pill-high { background: rgba(249, 115, 22, 0.2); color: #fdba74; border: 1px solid rgba(249, 115, 22, 0.4); }
+    .pill-medium { background: rgba(245, 158, 11, 0.2); color: #fde68a; border: 1px solid rgba(245, 158, 11, 0.4); }
+    .pill-low { background: rgba(59, 130, 246, 0.2); color: #93c5fd; border: 1px solid rgba(59, 130, 246, 0.4); }
+
+    .status-banner {
+      padding: 14px 18px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      margin-bottom: 20px;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    footer {
+      text-align: center;
+      font-size: 12px;
+      color: var(--text-muted);
+      margin-top: 40px;
+      padding-top: 20px;
+      border-top: 1px solid var(--card-border);
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div class="brand">
+        <div class="brand-icon">⚖️</div>
+        <div>
+          <h1>FinAudit AI</h1>
+          <p>Automated Financial Statement & Forensic Document Auditor</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="badge badge-primary">FastAPI 0.115</span>
+        <span class="badge">Pandas 2.x ETL</span>
+        <span class="badge">OpenPyXL Reports</span>
+        <span class="badge">IITM Agentic AI Core</span>
+      </div>
+    </header>
+
+    <!-- Top Action Grid -->
+    <div class="grid-2">
+      <!-- 1-Click Demo & Actions -->
+      <div class="card">
+        <div class="card-title">
+          <span>⚡ Instant Enterprise Audit Demo</span>
+          <span class="badge">Sample Dataset</span>
+        </div>
+        <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 18px; line-height: 1.5;">
+          Audits real-world corporate debits, intentional duplicate vendor disbursements, round-sum wire anomalies, weekend bonuses, and calculates mathematical bank reconciliation variance.
+        </p>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
+          <button class="btn btn-primary" onclick="runSampleAudit()">
+            <span>🚀 Run Forensic Audit</span>
+          </button>
+          <a class="btn btn-secondary" href="/api/v1/audit/sample/excel" target="_blank">
+            <span>📥 Export Excel Workbook</span>
+          </a>
+        </div>
+      </div>
+
+      <!-- File Upload Auditor -->
+      <div class="card">
+        <div class="card-title">
+          <span>📁 Audit Custom Statement / Ledger</span>
+          <span class="badge">CSV / XLSX</span>
+        </div>
+        <div class="dropzone" onclick="document.getElementById('fileInput').click()">
+          <input type="file" id="fileInput" accept=".csv,.xlsx,.xls" style="display:none;" onchange="handleFileSelected(event)">
+          <div id="dropzoneText" style="font-size: 13px; color: var(--text-muted);">
+            Click to browse or drop bank statement (<span style="color:#a5b4fc;">.csv</span> or <span style="color:#a5b4fc;">.xlsx</span>)
+          </div>
+        </div>
+        <div class="input-row">
+          <div class="form-group">
+            <label>Opening Balance (₹)</label>
+            <input type="number" id="openingBal" placeholder="e.g. 500000.00" step="0.01">
+          </div>
+          <div class="form-group">
+            <label>Closing Balance (₹)</label>
+            <input type="number" id="closingBal" placeholder="e.g. 560000.00" step="0.01">
+          </div>
+        </div>
+        <button class="btn btn-primary" style="width: 100%; justify-content: center;" onclick="uploadAndAudit()">
+          <span>Audit Uploaded Statement</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- KPI Section -->
+    <div id="kpiContainer" class="kpi-row" style="display: none;">
+      <div class="kpi-card">
+        <div class="kpi-label">Audit Health Grade</div>
+        <div class="kpi-val" id="kpiGrade">-</div>
+        <div class="kpi-sub" id="kpiRiskScore">Risk Score: 0/100</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Inflow Credits</div>
+        <div class="kpi-val" style="color: #10b981;" id="kpiCredits">₹0.00</div>
+        <div class="kpi-sub">Verified deposits</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Total Outflow Debits</div>
+        <div class="kpi-val" style="color: #ef4444;" id="kpiDebits">₹0.00</div>
+        <div class="kpi-sub">Verified withdrawals</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Net Reconciled Flow</div>
+        <div class="kpi-val" id="kpiNet">₹0.00</div>
+        <div class="kpi-sub" id="kpiVariance">Variance: ₹0.00</div>
+      </div>
+      <div class="kpi-card">
+        <div class="kpi-label">Anomalies Detected</div>
+        <div class="kpi-val" style="color: #f59e0b;" id="kpiAnomalies">0</div>
+        <div class="kpi-sub" id="kpiStatus">Awaiting Execution</div>
+      </div>
+    </div>
+
+    <!-- Verdict Banner -->
+    <div id="verdictBanner" class="status-banner" style="display: none; background: rgba(99, 102, 241, 0.15); border: 1px solid rgba(99, 102, 241, 0.3);">
+      <span style="font-size: 20px;">📌</span>
+      <span id="verdictText">Audit completed.</span>
+    </div>
+
+    <!-- Findings & Red Flags Section -->
+    <div id="findingsCard" class="card" style="display: none; margin-bottom: 28px;">
+      <div class="card-title">
+        <span>🚩 Forensic Audit Findings & Anomaly Log</span>
+        <span class="badge" id="findingsBadge">0 Flags</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Severity</th>
+              <th>Category</th>
+              <th>Finding Description</th>
+              <th style="text-align: right;">Amount (₹)</th>
+              <th>Date / Reference</th>
+            </tr>
+          </thead>
+          <tbody id="findingsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <!-- Top Vendors Outflow Card -->
+    <div id="vendorsCard" class="card" style="display: none; margin-bottom: 28px;">
+      <div class="card-title">
+        <span>📊 Top Capital Outflow Vendors</span>
+        <span class="badge">Forensic Spending Profile</span>
+      </div>
+      <div class="table-container">
+        <table>
+          <thead>
+            <tr>
+              <th>Vendor / Narration</th>
+              <th style="text-align: right;">Total Outflow (₹)</th>
+            </tr>
+          </thead>
+          <tbody id="vendorsBody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <footer>
+      FinAudit AI — Engineered by <strong>Manjesh G</strong> | B.Com • Google Data Analytics • Google Data Engineering • IITM Pravartak Agentic AI
+    </footer>
+  </div>
+
+  <script>
+    let selectedFile = null;
+
+    function handleFileSelected(e) {
+      if (e.target.files.length > 0) {
+        selectedFile = e.target.files[0];
+        document.getElementById('dropzoneText').innerHTML = 
+          `Selected: <strong style="color:#6366f1;">${selectedFile.name}</strong> (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+      }
+    }
+
+    async function runSampleAudit() {
+      try {
+        const res = await fetch('/api/v1/audit/sample');
+        const data = await res.json();
+        renderAuditDashboard(data);
+      } catch (err) {
+        alert('Failed to run sample audit: ' + err);
+      }
+    }
+
+    async function uploadAndAudit() {
+      if (!selectedFile) {
+        alert('Please select a CSV or XLSX bank statement file first.');
+        return;
+      }
+
+      const formData = new FormData();
+      formData.append('file', selectedFile);
+      const op = document.getElementById('openingBal').value;
+      const cl = document.getElementById('closingBal').value;
+      if (op) formData.append('opening_balance', op);
+      if (cl) formData.append('closing_balance', cl);
+
+      try {
+        const res = await fetch('/api/v1/audit/upload', {
+          method: 'POST',
+          body: formData
+        });
+        if (!res.ok) {
+          const err = await res.json();
+          alert('Audit Error: ' + (err.detail || 'Upload failed'));
+          return;
+        }
+        const data = await res.json();
+        renderAuditDashboard(data);
+      } catch (err) {
+        alert('Error communicating with server: ' + err);
+      }
+    }
+
+    function renderAuditDashboard(data) {
+      const kpis = document.getElementById('kpiContainer');
+      const verdict = document.getElementById('verdictBanner');
+      const findings = document.getElementById('findingsCard');
+      const vendors = document.getElementById('vendorsCard');
+
+      kpis.style.display = 'grid';
+      verdict.style.display = 'flex';
+      findings.style.display = 'block';
+      vendors.style.display = 'block';
+
+      const metrics = data.metrics || {};
+      const health = data.audit_health || {};
+
+      // Grade formatting
+      const gradeElem = document.getElementById('kpiGrade');
+      const grade = (health.audit_grade || 'A').charAt(0);
+      gradeElem.textContent = health.audit_grade || 'A';
+      gradeElem.className = 'kpi-val grade-' + grade.toLowerCase();
+
+      document.getElementById('kpiRiskScore').textContent = `Risk Score: ${health.risk_score || 0} / 100`;
+      document.getElementById('kpiCredits').textContent = '₹' + (metrics.total_credits || 0).toLocaleString('en-IN', {minimumFractionDigits: 2});
+      document.getElementById('kpiDebits').textContent = '₹' + (metrics.total_debits || 0).toLocaleString('en-IN', {minimumFractionDigits: 2});
+      
+      const net = metrics.net_cashflow || 0;
+      const netElem = document.getElementById('kpiNet');
+      netElem.textContent = (net >= 0 ? '+₹' : '-₹') + Math.abs(net).toLocaleString('en-IN', {minimumFractionDigits: 2});
+      netElem.style.color = net >= 0 ? '#10b981' : '#ef4444';
+
+      document.getElementById('kpiVariance').textContent = `Variance: ₹${(metrics.reconciliation_variance || 0).toLocaleString('en-IN', {minimumFractionDigits: 2})}`;
+      document.getElementById('kpiAnomalies').textContent = (data.anomalies || []).length;
+      document.getElementById('kpiStatus').textContent = metrics.reconciliation_status || 'VERIFIED';
+
+      document.getElementById('verdictText').textContent = health.summary_verdict || 'Audit processed successfully.';
+
+      // Populate Findings Table
+      const findingsBody = document.getElementById('findingsBody');
+      findingsBody.innerHTML = '';
+      const anomalies = data.anomalies || [];
+      document.getElementById('findingsBadge').textContent = `${anomalies.length} Flagged Findings`;
+
+      if (anomalies.length === 0) {
+        findingsBody.innerHTML = `<tr><td colspan="5" style="text-align: center; color: #10b981; padding: 20px;">✅ Zero forensic red flags or ledger discrepancies detected.</td></tr>`;
+      } else {
+        anomalies.forEach(anom => {
+          const row = document.createElement('tr');
+          const sev = (anom.severity || 'MEDIUM').toLowerCase();
+          const amt = anom.amount !== undefined ? anom.amount : (anom.variance !== undefined ? anom.variance : 0);
+          const date = anom.date || (anom.affected_dates ? anom.affected_dates.join(', ') : 'N/A');
+
+          row.innerHTML = `
+            <td><span class="pill pill-${sev}">${anom.severity}</span></td>
+            <td><strong>${anom.type}</strong></td>
+            <td style="font-family: var(--font-main); color: var(--text);">${anom.description}</td>
+            <td style="text-align: right; color: #fca5a5;">₹${amt.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+            <td style="color: var(--text-muted);">${date}</td>
+          `;
+          findingsBody.appendChild(row);
+        });
+      }
+
+      // Populate Top Vendors
+      const vendorsBody = document.getElementById('vendorsBody');
+      vendorsBody.innerHTML = '';
+      const topVendors = data.top_outflow_vendors || [];
+      if (topVendors.length === 0) {
+        vendorsBody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--text-muted);">No debit transactions recorded.</td></tr>`;
+      } else {
+        topVendors.forEach(v => {
+          const row = document.createElement('tr');
+          row.innerHTML = `
+            <td style="font-family: var(--font-main); font-weight: 500;">${v.description}</td>
+            <td style="text-align: right; color: #ef4444; font-weight: 700;">₹${v.debit.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+          `;
+          vendorsBody.appendChild(row);
+        });
+      }
+    }
+
+    // Auto-run on page load for immediate demo
+    window.addEventListener('DOMContentLoaded', runSampleAudit);
+  </script>
+</body>
+</html>

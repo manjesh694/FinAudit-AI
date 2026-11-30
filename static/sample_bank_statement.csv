@@ -1,0 +1,14 @@
+date,description,debit,credit,balance,ref_no
+2026-03-01,Opening Balance Recorded,0.00,0.00,500000.00,INIT-001
+2026-03-02,Client Retainer Inflow - Acme Corp,0.00,450000.00,950000.00,CR-90812
+2026-03-03,Office Lease & Facility Rent,85000.00,0.00,865000.00,DR-10023
+2026-03-05,AWS Cloud Infrastructure Hosting,42350.50,0.00,822649.50,DR-10024
+2026-03-07,Cloudflare Enterprise DNS,34500.00,0.00,788149.50,DR-10025
+2026-03-08,Cloudflare Enterprise DNS,34500.00,0.00,753649.50,DR-10026
+2026-03-14,Direct Wire - Weekend Bonus Disbursal,150000.00,0.00,603649.50,DR-10027
+2026-03-17,Software Subscription - Slack & Zoom,12400.00,0.00,591249.50,DR-10028
+2026-03-20,Consulting Vendor Retainer Structuring,200000.00,0.00,391249.50,DR-10029
+2026-03-22,International Client Remittance - Global LLC,0.00,620000.00,1011249.50,CR-90813
+2026-03-25,Suspicious Off-Book Crypto Escrow,75000.00,0.00,936249.50,DR-10030
+2026-03-28,Employee Payroll Direct Deposit,380000.00,0.00,556249.50,DR-10031
+2026-03-31,Closing Interest Credit,0.00,3750.50,560000.00,CR-90814
