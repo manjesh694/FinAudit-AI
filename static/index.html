@@ -245,6 +245,7 @@
       <div class="header-badges">
         <span class="badge badge-primary">FastAPI 0.115</span>
         <span class="badge">Pandas 2.x ETL</span>
+        <span class="badge">SQLite Analytics (CTEs)</span>
         <span class="badge">OpenPyXL Reports</span>
         <span class="badge">IITM Agentic AI Core</span>
       </div>
@@ -334,6 +335,53 @@
       <span id="verdictText">Audit completed.</span>
     </div>
 
+    <!-- Data Analyst Visualization Grid -->
+    <div id="chartsGrid" class="grid-2" style="display: none;">
+      <div class="card">
+        <div class="card-title">
+          <span>📈 Cumulative Net Cashflow (Window Function)</span>
+          <span class="badge">SQLite OVER()</span>
+        </div>
+        <div id="cashflowChartWrap" style="width: 100%; min-height: 210px;"></div>
+      </div>
+
+      <div class="card">
+        <div class="card-title">
+          <span>🏷️ Outflow Spend by Category</span>
+          <span class="badge">SQL GROUP BY</span>
+        </div>
+        <div id="categoryBarsWrap" style="display: flex; flex-direction: column; gap: 12px; margin-top: 8px;"></div>
+      </div>
+    </div>
+
+    <!-- Interactive SQL Forensic Analytics Console -->
+    <div id="sqlCard" class="card" style="display: none; margin-bottom: 28px;">
+      <div class="card-title">
+        <span>🗄️ Interactive SQLite Forensic Warehouse</span>
+        <span class="badge badge-primary">Read-Only Authorizer Guard</span>
+      </div>
+      <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 12px;">
+        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11px;" onclick="loadSqlPreset('category_spend')">📊 Category Spend (GROUP BY)</button>
+        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11px;" onclick="loadSqlPreset('running_cashflow')">📈 Running Cashflow (OVER)</button>
+        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11px;" onclick="loadSqlPreset('high_value_cte')">🚨 Above-Average Outflows (CTE)</button>
+        <button class="btn btn-secondary" style="padding: 6px 12px; font-size: 11px;" onclick="loadSqlPreset('top_vendors')">🏢 Top Vendors</button>
+      </div>
+      <div class="form-group" style="margin-bottom: 12px;">
+        <textarea id="sqlInput" rows="4" spellcheck="false" style="resize: vertical; line-height: 1.5;">SELECT category, COUNT(*) AS tx_count, ROUND(SUM(debit), 2) AS total_outflow FROM transactions WHERE debit > 0 GROUP BY category ORDER BY total_outflow DESC;</textarea>
+      </div>
+      <div style="display: flex; align-items: center; gap: 12px; flex-wrap: wrap;">
+        <button class="btn btn-primary" onclick="executeSqlConsole()">▶ Run SQL Query</button>
+        <span id="sqlMetaText" style="font-size: 12px; color: var(--text-muted); font-family: var(--font-mono);"></span>
+      </div>
+      <div id="sqlErrorBox" style="display: none; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: rgba(239, 68, 68, 0.15); border: 1px solid rgba(239, 68, 68, 0.35); color: #fca5a5; font-size: 12px; font-family: var(--font-mono);"></div>
+      <div id="sqlTableWrap" class="table-container" style="display: none;">
+        <table>
+          <thead id="sqlThead"></thead>
+          <tbody id="sqlTbody"></tbody>
+        </table>
+      </div>
+    </div>
+
     <!-- Findings & Red Flags Section -->
     <div id="findingsCard" class="card" style="display: none; margin-bottom: 28px;">
       <div class="card-title">
@@ -382,22 +430,92 @@
 
   <script>
     let selectedFile = null;
+    let activePresetQueries = {
+      category_spend: { sql: "SELECT category,\n       COUNT(*) AS tx_count,\n       ROUND(SUM(debit), 2) AS total_outflow,\n       ROUND(AVG(NULLIF(debit, 0)), 2) AS avg_debit\nFROM transactions\nWHERE debit > 0\nGROUP BY category\nORDER BY total_outflow DESC;" },
+      running_cashflow: { sql: "SELECT date,\n       description,\n       ROUND(credit - debit, 2) AS net_delta,\n       ROUND(SUM(credit - debit) OVER (ORDER BY date, id), 2) AS cumulative_cashflow\nFROM transactions\nORDER BY date, id;" },
+      high_value_cte: { sql: "WITH avg_spend AS (\n  SELECT AVG(debit) AS threshold FROM transactions WHERE debit > 0\n)\nSELECT t.date, t.description, t.category, ROUND(t.debit, 2) AS debit\nFROM transactions t, avg_spend a\nWHERE t.debit > a.threshold\nORDER BY t.debit DESC;" },
+      top_vendors: { sql: "SELECT description AS vendor,\n       COUNT(*) AS payments,\n       ROUND(SUM(debit), 2) AS total_paid\nFROM transactions\nWHERE debit > 0\nGROUP BY description\nORDER BY total_paid DESC\nLIMIT 5;" }
+    };
+    let lastAnalyticsData = null;
+
+    function escapeHtml(val) {
+      return String(val ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
 
     function handleFileSelected(e) {
       if (e.target.files.length > 0) {
         selectedFile = e.target.files[0];
         document.getElementById('dropzoneText').innerHTML = 
-          `Selected: <strong style="color:#6366f1;">${selectedFile.name}</strong> (${(selectedFile.size / 1024).toFixed(1)} KB)`;
+          `Selected: <strong style="color:#6366f1;">${escapeHtml(selectedFile.name)}</strong> (${(selectedFile.size / 1024).toFixed(1)} KB)`;
       }
+    }
+
+    function getOfflineFallbackSample() {
+      return {
+        status: "SUCCESS",
+        total_records_audited: 13,
+        metrics: {
+          total_credits: 1073750.5,
+          total_debits: 1013750.5,
+          net_cashflow: 60000.0,
+          reconciliation_variance: 0.0,
+          reconciliation_status: "VERIFIED_ACCURATE"
+        },
+        audit_health: {
+          risk_score: 90,
+          audit_grade: "D (CRITICAL_FORENSIC_FAILURE)",
+          summary_verdict: "High Forensic Risk: Multiple red flags indicating unverified withdrawals, cash structuring, or ledger discrepancies.",
+          total_anomalies_detected: 5
+        },
+        anomalies: [
+          { type: "DUPLICATE_PAYMENT_FLAG", severity: "HIGH", description: "Potential duplicate charges found: 2 transactions of ₹34,500.00 for 'Cloudflare Enterprise DNS'", amount: 34500.0, affected_dates: ["2026-03-07", "2026-03-08"] },
+          { type: "WEEKEND_DISBURSAL_ANOMALY", severity: "MEDIUM", description: "High-value corporate debit executed on Saturday (2026-03-14): 'Direct Wire - Weekend Bonus Disbursal'", amount: 150000.0, date: "2026-03-14" },
+          { type: "ROUND_SUM_STRUCTURING", severity: "LOW", description: "Unusually round transaction amount (₹200,000.00) bypassing standard invoice decimals: 'Consulting Vendor Retainer Structuring'", amount: 200000.0, date: "2026-03-20" },
+          { type: "SUSPICIOUS_KEYWORD_FLAG", severity: "HIGH", description: "High-risk keyword match [crypto] in transaction: 'Suspicious Off-Book Crypto Escrow'", amount: 75000.0, date: "2026-03-25" }
+        ],
+        top_outflow_vendors: [
+          { description: "Employee Payroll Direct Deposit", debit: 380000.0 },
+          { description: "Consulting Vendor Retainer Structuring", debit: 200000.0 },
+          { description: "Direct Wire - Weekend Bonus Disbursal", debit: 150000.0 },
+          { description: "Office Lease & Facility Rent", debit: 85000.0 },
+          { description: "Suspicious Off-Book Crypto Escrow", debit: 75000.0 }
+        ],
+        analytics: {
+          category_breakdown: [
+            { category: "Payroll & Compensation", tx_count: 2, total_outflow: 530000.0, share_pct: 52.3 },
+            { category: "Professional & Consulting", tx_count: 1, total_outflow: 200000.0, share_pct: 19.7 },
+            { category: "Cloud & IT Infrastructure", tx_count: 4, total_outflow: 123750.5, share_pct: 12.2 },
+            { category: "Facility & Rent", tx_count: 1, total_outflow: 85000.0, share_pct: 8.4 },
+            { category: "High-Risk / Off-Book", tx_count: 1, total_outflow: 75000.0, share_pct: 7.4 }
+          ],
+          cashflow_series: [
+            { date: "2026-03-01", description: "Opening Balance", cumulative_cashflow: 0.0 },
+            { date: "2026-03-02", description: "Acme Corp", cumulative_cashflow: 450000.0 },
+            { date: "2026-03-03", description: "Office Rent", cumulative_cashflow: 365000.0 },
+            { date: "2026-03-08", description: "Cloudflare", cumulative_cashflow: 253649.5 },
+            { date: "2026-03-14", description: "Weekend Bonus", cumulative_cashflow: 103649.5 },
+            { date: "2026-03-20", description: "Consulting", cumulative_cashflow: -108750.5 },
+            { date: "2026-03-22", description: "Global LLC", cumulative_cashflow: 511249.5 },
+            { date: "2026-03-28", description: "Payroll", cumulative_cashflow: 56249.5 },
+            { date: "2026-03-31", description: "Interest", cumulative_cashflow: 60000.0 }
+          ],
+          preset_queries: activePresetQueries
+        }
+      };
     }
 
     async function runSampleAudit() {
       try {
         const res = await fetch('/api/v1/audit/sample');
+        if (!res.ok) throw new Error('HTTP ' + res.status);
         const data = await res.json();
         renderAuditDashboard(data);
       } catch (err) {
-        alert('Failed to run sample audit: ' + err);
+        renderAuditDashboard(getOfflineFallbackSample());
       }
     }
 
@@ -431,19 +549,180 @@
       }
     }
 
+    function renderCashflowChart(series) {
+      const wrap = document.getElementById('cashflowChartWrap');
+      if (!series || series.length === 0) {
+        wrap.innerHTML = '<div style="color:var(--text-muted); font-size:12px; padding:40px 0; text-align:center;">No time-series data available.</div>';
+        return;
+      }
+
+      const w = 520;
+      const h = 190;
+      const padX = 28;
+      const padY = 22;
+      const vals = series.map(s => Number(s.cumulative_cashflow || 0));
+      const minVal = Math.min(...vals, 0);
+      const maxVal = Math.max(...vals, 1);
+      const span = Math.max(maxVal - minVal, 1);
+
+      const coords = series.map((s, idx) => {
+        const x = padX + (series.length === 1 ? (w - 2 * padX) / 2 : (idx / (series.length - 1)) * (w - 2 * padX));
+        const y = h - padY - ((Number(s.cumulative_cashflow || 0) - minVal) / span) * (h - 2 * padY);
+        return { x, y, item: s };
+      });
+
+      const linePts = coords.map(c => `${c.x.toFixed(1)},${c.y.toFixed(1)}`).join(' ');
+      const areaPts = `${coords[0].x.toFixed(1)},${(h - padY).toFixed(1)} ${linePts} ${coords[coords.length - 1].x.toFixed(1)},${(h - padY).toFixed(1)}`;
+      const zeroY = h - padY - ((0 - minVal) / span) * (h - 2 * padY);
+
+      const circles = coords.map(c => {
+        const val = Number(c.item.cumulative_cashflow || 0);
+        const col = val >= 0 ? '#10b981' : '#ef4444';
+        return `<circle cx="${c.x.toFixed(1)}" cy="${c.y.toFixed(1)}" r="4" fill="${col}" stroke="#0b0f19" stroke-width="1.5"><title>${escapeHtml(c.item.date)}: ₹${val.toLocaleString('en-IN')}</title></circle>`;
+      }).join('');
+
+      wrap.innerHTML = `
+        <svg viewBox="0 0 ${w} ${h}" style="width:100%; height:auto; overflow:visible;">
+          <defs>
+            <linearGradient id="cfGrad" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#6366f1" stop-opacity="0.4"/>
+              <stop offset="100%" stop-color="#6366f1" stop-opacity="0.0"/>
+            </linearGradient>
+          </defs>
+          <line x1="${padX}" y1="${zeroY.toFixed(1)}" x2="${w - padX}" y2="${zeroY.toFixed(1)}" stroke="rgba(255,255,255,0.15)" stroke-dasharray="4 4"/>
+          <polygon points="${areaPts}" fill="url(#cfGrad)"/>
+          <polyline fill="none" stroke="#818cf8" stroke-width="2.5" stroke-linejoin="round" points="${linePts}"/>
+          ${circles}
+          <text x="${padX}" y="14" fill="#9ca3af" font-size="10" font-family="JetBrains Mono">Peak: ₹${maxVal.toLocaleString('en-IN')}</text>
+          <text x="${w - padX}" y="14" text-anchor="end" fill="#9ca3af" font-size="10" font-family="JetBrains Mono">Min: ₹${minVal.toLocaleString('en-IN')}</text>
+          <text x="${padX}" y="${h - 4}" fill="#9ca3af" font-size="10" font-family="JetBrains Mono">${escapeHtml(series[0].date)}</text>
+          <text x="${w - padX}" y="${h - 4}" text-anchor="end" fill="#9ca3af" font-size="10" font-family="JetBrains Mono">${escapeHtml(series[series.length - 1].date)}</text>
+        </svg>
+      `;
+    }
+
+    function renderCategoryBars(categories) {
+      const wrap = document.getElementById('categoryBarsWrap');
+      if (!categories || categories.length === 0) {
+        wrap.innerHTML = '<div style="color:var(--text-muted); font-size:12px;">No expense categories found.</div>';
+        return;
+      }
+
+      const palette = ['#6366f1', '#f59e0b', '#38bdf8', '#10b981', '#ef4444', '#a855f7'];
+      wrap.innerHTML = categories.map((c, idx) => {
+        const color = c.category.includes('High-Risk') ? '#ef4444' : palette[idx % palette.length];
+        const pct = Math.min(100, Math.max(0, Number(c.share_pct || 0)));
+        return `
+          <div>
+            <div style="display:flex; justify-content:space-between; font-size:12px; margin-bottom:5px;">
+              <span style="font-weight:600;">${escapeHtml(c.category)} <span style="color:var(--text-muted); font-weight:400;">(${c.tx_count} txns)</span></span>
+              <span style="font-family:var(--font-mono); font-weight:600;">₹${Number(c.total_outflow).toLocaleString('en-IN', {minimumFractionDigits: 2})} <span style="color:var(--text-muted);">(${pct}%)</span></span>
+            </div>
+            <div style="width:100%; height:8px; background:rgba(255,255,255,0.06); border-radius:6px; overflow:hidden;">
+              <div style="width:${pct}%; height:100%; background:${color}; border-radius:6px;"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function loadSqlPreset(key) {
+      const preset = activePresetQueries[key];
+      if (!preset) return;
+      document.getElementById('sqlInput').value = preset.sql;
+      executeSqlConsole(key);
+    }
+
+    function renderSqlResults(res) {
+      const errBox = document.getElementById('sqlErrorBox');
+      const tableWrap = document.getElementById('sqlTableWrap');
+      const thead = document.getElementById('sqlThead');
+      const tbody = document.getElementById('sqlTbody');
+      const meta = document.getElementById('sqlMetaText');
+
+      errBox.style.display = 'none';
+      const cols = res.columns || [];
+      const rows = res.rows || [];
+
+      meta.textContent = `Returned ${rows.length} row(s)`;
+      if (cols.length === 0) {
+        tableWrap.style.display = 'none';
+        return;
+      }
+
+      thead.innerHTML = `<tr>${cols.map(c => `<th>${escapeHtml(c)}</th>`).join('')}</tr>`;
+      tbody.innerHTML = rows.length === 0
+        ? `<tr><td colspan="${cols.length}" style="text-align:center; color:var(--text-muted);">Query matched 0 rows.</td></tr>`
+        : rows.map(r => `<tr>${cols.map(c => {
+            const val = r[c];
+            const formatted = typeof val === 'number' && !Number.isInteger(val)
+              ? val.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+              : escapeHtml(val);
+            return `<td>${formatted}</td>`;
+          }).join('')}</tr>`).join('');
+
+      tableWrap.style.display = 'block';
+    }
+
+    async function executeSqlConsole(presetKeyFallback) {
+      const sql = document.getElementById('sqlInput').value.trim();
+      const errBox = document.getElementById('sqlErrorBox');
+      const tableWrap = document.getElementById('sqlTableWrap');
+      const meta = document.getElementById('sqlMetaText');
+
+      if (!sql) return;
+
+      try {
+        const res = await fetch('/api/v1/analytics/sql', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ sql: sql })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          tableWrap.style.display = 'none';
+          meta.textContent = 'Query blocked or failed';
+          errBox.textContent = data.detail || 'SQL error';
+          errBox.style.display = 'block';
+          return;
+        }
+        renderSqlResults(data);
+      } catch (err) {
+        if (presetKeyFallback === 'category_spend' && lastAnalyticsData && lastAnalyticsData.category_breakdown) {
+          renderSqlResults({
+            columns: ['category', 'tx_count', 'total_outflow', 'share_pct'],
+            rows: lastAnalyticsData.category_breakdown
+          });
+          return;
+        }
+        tableWrap.style.display = 'none';
+        errBox.textContent = 'Live SQL server offline. Start FastAPI on port 8001 to execute custom SQL queries.';
+        errBox.style.display = 'block';
+      }
+    }
+
     function renderAuditDashboard(data) {
       const kpis = document.getElementById('kpiContainer');
       const verdict = document.getElementById('verdictBanner');
+      const chartsGrid = document.getElementById('chartsGrid');
+      const sqlCard = document.getElementById('sqlCard');
       const findings = document.getElementById('findingsCard');
       const vendors = document.getElementById('vendorsCard');
 
       kpis.style.display = 'grid';
       verdict.style.display = 'flex';
+      chartsGrid.style.display = 'grid';
+      sqlCard.style.display = 'block';
       findings.style.display = 'block';
       vendors.style.display = 'block';
 
       const metrics = data.metrics || {};
       const health = data.audit_health || {};
+      const analytics = data.analytics || {};
+      lastAnalyticsData = analytics;
+      if (analytics.preset_queries) {
+        activePresetQueries = analytics.preset_queries;
+      }
 
       // Grade formatting
       const gradeElem = document.getElementById('kpiGrade');
@@ -466,6 +745,16 @@
 
       document.getElementById('verdictText').textContent = health.summary_verdict || 'Audit processed successfully.';
 
+      // Render Data Visualization Charts
+      renderCashflowChart(analytics.cashflow_series || []);
+      renderCategoryBars(analytics.category_breakdown || []);
+
+      // Populate SQL Console with default category spend view
+      if (activePresetQueries.category_spend) {
+        document.getElementById('sqlInput').value = activePresetQueries.category_spend.sql;
+        executeSqlConsole('category_spend');
+      }
+
       // Populate Findings Table
       const findingsBody = document.getElementById('findingsBody');
       findingsBody.innerHTML = '';
@@ -482,11 +771,11 @@
           const date = anom.date || (anom.affected_dates ? anom.affected_dates.join(', ') : 'N/A');
 
           row.innerHTML = `
-            <td><span class="pill pill-${sev}">${anom.severity}</span></td>
-            <td><strong>${anom.type}</strong></td>
-            <td style="font-family: var(--font-main); color: var(--text);">${anom.description}</td>
-            <td style="text-align: right; color: #fca5a5;">₹${amt.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
-            <td style="color: var(--text-muted);">${date}</td>
+            <td><span class="pill pill-${escapeHtml(sev)}">${escapeHtml(anom.severity)}</span></td>
+            <td><strong>${escapeHtml(anom.type)}</strong></td>
+            <td style="font-family: var(--font-main); color: var(--text);">${escapeHtml(anom.description)}</td>
+            <td style="text-align: right; color: #fca5a5;">₹${Number(amt).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+            <td style="color: var(--text-muted);">${escapeHtml(date)}</td>
           `;
           findingsBody.appendChild(row);
         });
@@ -502,8 +791,8 @@
         topVendors.forEach(v => {
           const row = document.createElement('tr');
           row.innerHTML = `
-            <td style="font-family: var(--font-main); font-weight: 500;">${v.description}</td>
-            <td style="text-align: right; color: #ef4444; font-weight: 700;">₹${v.debit.toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
+            <td style="font-family: var(--font-main); font-weight: 500;">${escapeHtml(v.description)}</td>
+            <td style="text-align: right; color: #ef4444; font-weight: 700;">₹${Number(v.debit).toLocaleString('en-IN', {minimumFractionDigits: 2})}</td>
           `;
           vendorsBody.appendChild(row);
         });

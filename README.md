@@ -5,7 +5,7 @@
 [![Pandas](https://img.shields.io/badge/Pandas-2.x-150458.svg)](https://pandas.pydata.org/)
 [![OpenPyXL](https://img.shields.io/badge/OpenPyXL-3.1-green.svg)](https://openpyxl.readthedocs.io/)
 [![Google GenAI](https://img.shields.io/badge/Google_GenAI-Gemini_2.5-4285F4.svg)](https://ai.google.dev/)
-[![Tests](https://img.shields.io/badge/Tests-9%2F9%20Passing-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-13%2F13%20Passing-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)]()
 
 > **FinAudit AI** bridges classical **Chartered Accounting / B.Com forensic reconciliation** with modern **Python Data Engineering** and **Autonomous Agentic AI**. It automates ledger parsing, detects duplicate disbursements, flags weekend embezzlement and round-sum wire anomalies, validates bank balance sheet reconciliation, and generates audit-grade multi-tab Excel workbooks (`.xlsx`).
@@ -72,11 +72,14 @@
    - **Weekend High-Value Disbursals:** Flags corporate debits exceeding ₹50,000 executed outside standard banking hours (Saturdays & Sundays).
    - **Round-Sum Structuring Anomaly:** Detects wire transfers that are round multiples of ₹50,000 or ₹1,00,000 to identify invoice circumvention.
    - **Ledger Mathematical Variance:** Compares `Opening Balance + Inflows - Outflows` against declared `Closing Balance` and flags any non-zero variance.
-2. **Multi-Tab Auditor Excel Export:**
+2. **SQLite Forensic Data Warehouse & Analytics Console:**
+   - Loads normalized transactions into an in-memory SQLite analytics warehouse with automatic accounting categorization.
+   - Runs **SQL Window Functions (`OVER`)**, **Common Table Expressions (`WITH` CTEs)**, and `GROUP BY` aggregations under a strict read-only SQLite authorizer (`SQLITE_SELECT` / `SQLITE_READ` / `SQLITE_FUNCTION`) blocking mutating statements.
+3. **Multi-Tab Auditor Excel Export:**
    - Generates fully styled `.xlsx` reports utilizing `openpyxl` with KPI summaries, conditional formatting, and auto-fitted column widths.
-3. **Live Web Dashboard:**
-   - Glassmorphic interface with 1-click enterprise demo, instant KPI cards, and custom statement upload.
-4. **Multimodal Document Extraction:**
+4. **Live Web Dashboard & Charts:**
+   - Glassmorphic interface with 1-click enterprise demo, interactive cumulative cashflow SVG curve, expense category bars, live SQL query console, and custom statement upload.
+5. **Multimodal Document Extraction:**
    - Integrates Google Gemini 2.5 Flash for unstructured invoice parsing alongside robust fallback regex engines.
 
 ---
@@ -115,6 +118,8 @@ Open [http://127.0.0.1:8001](http://127.0.0.1:8001) in your browser to view the 
 | `/api/v1/audit/sample` | `GET` | Executes forensic audit on bundled enterprise sample dataset |
 | `/api/v1/audit/upload` | `POST` | Audits uploaded CSV/XLSX statement with opening/closing balances |
 | `/api/v1/audit/extract-text` | `POST` | Extracts and audits unstructured text or OCR receipt snippets |
+| `/api/v1/analytics/presets` | `GET` | Returns built-in SQL Window Function & CTE analytics templates |
+| `/api/v1/analytics/sql` | `POST` | Executes read-only `SELECT` / `WITH` SQL queries against the active ledger |
 | `/api/v1/audit/sample/excel` | `GET` | Generates and downloads styled multi-tab Excel audit report |
 | `/api/v1/audit/export-excel` | `POST` | Audits user file and streams generated `.xlsx` workbook |
 
@@ -123,19 +128,23 @@ Open [http://127.0.0.1:8001](http://127.0.0.1:8001) in your browser to view the 
 ## 🧪 Test Suite Results
 
 ```
-collected 9 items
+collected 13 items
 
-tests/test_finaudit.py::test_clean_numeric PASSED             [ 11%]
-tests/test_finaudit.py::test_normalize_columns PASSED         [ 22%]
-tests/test_finaudit.py::test_duplicate_detection PASSED       [ 33%]
-tests/test_finaudit.py::test_weekend_disbursal_detection PASSED [ 44%]
-tests/test_finaudit.py::test_round_sum_structuring PASSED     [ 55%]
-tests/test_finaudit.py::test_reconciliation_variance PASSED   [ 66%]
-tests/test_finaudit.py::test_ai_extractor_heuristic PASSED    [ 77%]
-tests/test_finaudit.py::test_excel_exporter_generation PASSED [ 88%]
-tests/test_finaudit.py::test_api_sample_audit PASSED          [100%]
+tests/test_finaudit.py::test_clean_numeric PASSED                  [  7%]
+tests/test_finaudit.py::test_normalize_columns PASSED              [ 15%]
+tests/test_finaudit.py::test_duplicate_detection PASSED            [ 23%]
+tests/test_finaudit.py::test_weekend_disbursal_detection PASSED    [ 30%]
+tests/test_finaudit.py::test_round_sum_structuring PASSED          [ 38%]
+tests/test_finaudit.py::test_reconciliation_variance PASSED        [ 46%]
+tests/test_finaudit.py::test_ai_extractor_heuristic PASSED       [ 53%]
+tests/test_finaudit.py::test_excel_exporter_generation PASSED      [ 61%]
+tests/test_finaudit.py::test_api_sample_audit PASSED               [ 69%]
+tests/test_finaudit.py::test_transaction_classification PASSED     [ 76%]
+tests/test_finaudit.py::test_sql_analytics_window_and_cte PASSED   [ 84%]
+tests/test_finaudit.py::test_sql_readonly_security_guard PASSED    [ 92%]
+tests/test_finaudit.py::test_api_sql_console_endpoints PASSED      [100%]
 
-============================== 9 passed in 3.62s ==============================
+============================== 13 passed in 3.18s ==============================
 ```
 
 ---

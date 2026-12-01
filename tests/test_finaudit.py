@@ -16,7 +16,19 @@ from src.audit_engine import (
 )
 from src.ai_extractor import AIExtractor
 from src.excel_exporter import generate_audit_excel
-from src.main import health_check, audit_sample
+from src.sql_analytics import (
+    classify_transaction,
+    generate_sql_analytics,
+    run_safe_sql_query,
+    PRESET_SQL_QUERIES,
+)
+from src.main import (
+    health_check,
+    audit_sample,
+    execute_sql_analytics,
+    get_sql_presets,
+    SqlQueryRequest,
+)
 
 
 def test_clean_numeric():
@@ -156,3 +168,61 @@ def test_api_sample_audit():
     assert sample_res["status"] == "SUCCESS"
     assert sample_res["total_records_audited"] == 13
     assert len(sample_res["anomalies"]) >= 4
+    assert "analytics" in sample_res
+    assert len(sample_res["analytics"]["category_breakdown"]) >= 4
+    assert len(sample_res["analytics"]["cashflow_series"]) == 13
+
+
+def test_transaction_classification():
+    assert classify_transaction("AWS Cloud Hosting", 42000.0, 0.0) == "Cloud & IT Infrastructure"
+    assert classify_transaction("Employee Payroll Direct Deposit", 380000.0, 0.0) == "Payroll & Compensation"
+    assert classify_transaction("Suspicious Off-Book Crypto Escrow", 75000.0, 0.0) == "High-Risk / Off-Book"
+    assert classify_transaction("Client Retainer Inflow", 0.0, 450000.0) == "Client Revenue & Inflows"
+
+
+def test_sql_analytics_window_and_cte():
+    df = pd.read_csv(os.path.join(os.path.dirname(os.path.dirname(__file__)), "static", "sample_bank_statement.csv"))
+    analytics = generate_sql_analytics(df)
+    assert sum(c["share_pct"] for c in analytics["category_breakdown"]) >= 99.0
+
+    # Last row cumulative cashflow must match total credits minus total debits (60,000.00)
+    last_point = analytics["cashflow_series"][-1]
+    assert last_point["cumulative_cashflow"] == 60000.0
+
+    # Test CTE preset query
+    cte_res = run_safe_sql_query(df, PRESET_SQL_QUERIES["high_value_cte"]["sql"])
+    assert cte_res["status"] == "SUCCESS"
+    assert cte_res["row_count"] >= 1
+
+
+def test_sql_readonly_security_guard():
+    df = pd.DataFrame({
+        "date": ["2026-03-01"],
+        "description": ["Vendor X"],
+        "debit": [5000.0],
+        "credit": [0.0],
+    })
+    for dangerous_sql in [
+        "DROP TABLE transactions;",
+        "DELETE FROM transactions WHERE debit > 0;",
+        "UPDATE transactions SET debit = 0;",
+        "SELECT * FROM transactions; DROP TABLE transactions;",
+        "PRAGMA table_info(transactions);",
+    ]:
+        with pytest.raises(ValueError):
+            run_safe_sql_query(df, dangerous_sql)
+
+
+def test_api_sql_console_endpoints():
+    presets_res = get_sql_presets()
+    assert "category_spend" in presets_res["presets"]
+
+    res = execute_sql_analytics(
+        SqlQueryRequest(
+            sql="SELECT COUNT(*) AS total_rows, ROUND(SUM(credit - debit), 2) AS net_flow FROM transactions;",
+            use_sample=True,
+        )
+    )
+    assert res["status"] == "SUCCESS"
+    assert res["rows"][0]["total_rows"] == 13
+    assert res["rows"][0]["net_flow"] == 60000.0
