@@ -25,4 +25,4 @@ jobs:
           pip install -r requirements.txt
 
       - name: Run Forensic & SQL Analytics Pytest Suite
-        run: pytest tests/ -v
+        run: python -m pytest tests/ -v
