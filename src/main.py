@@ -7,7 +7,7 @@ Description: REST API for forensic financial audits, ledger reconciliation,
 
 import io
 import os
-from typing import Optional
+from typing import Any, Dict, List, Optional
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, Response, StreamingResponse
@@ -20,6 +20,11 @@ from src.audit_engine import audit_transactions, normalize_transaction_columns
 from src.ai_extractor import AIExtractor
 from src.excel_exporter import generate_audit_excel
 from src.sql_analytics import generate_sql_analytics, run_safe_sql_query, PRESET_SQL_QUERIES
+from src.gst_reconciler import (
+    reconcile_gst_invoices,
+    SAMPLE_SALES_INVOICES,
+    SAMPLE_PURCHASE_INVOICES,
+)
 
 app = FastAPI(
     title=APP_TITLE,
@@ -56,6 +61,11 @@ class TextExtractRequest(BaseModel):
 class SqlQueryRequest(BaseModel):
     sql: str
     use_sample: bool = False
+
+
+class GstReconcileRequest(BaseModel):
+    sales_invoices: List[Dict[str, Any]]
+    purchase_invoices: List[Dict[str, Any]]
 
 
 def _read_uploaded_table(filename: str, contents: bytes) -> pd.DataFrame:
@@ -194,6 +204,18 @@ def export_sample_excel():
     )
 
 
+@app.get("/api/v1/gst/sample")
+def gst_sample_reconciliation():
+    """Run sample GSTR-1 vs Purchase ITC reconciliation for GSTR-3B readiness."""
+    return reconcile_gst_invoices(SAMPLE_SALES_INVOICES, SAMPLE_PURCHASE_INVOICES)
+
+
+@app.post("/api/v1/gst/reconcile")
+def reconcile_gst(payload: GstReconcileRequest):
+    """Reconcile submitted sales and purchase invoices for GSTIN, duplicates, and net ITC."""
+    return reconcile_gst_invoices(payload.sales_invoices, payload.purchase_invoices)
+
+
 @app.post("/api/v1/audit/export-excel")
 async def export_uploaded_excel(
     file: UploadFile = File(...),
@@ -217,3 +239,15 @@ async def export_uploaded_excel(
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
         headers=headers
     )
+
+
+@app.get("/api/v1/gst/sample")
+def gst_sample_reconciliation():
+    """Run sample GSTR-1 vs Purchase ITC reconciliation for GSTR-3B readiness."""
+    return reconcile_gst_invoices(SAMPLE_SALES_INVOICES, SAMPLE_PURCHASE_INVOICES)
+
+
+@app.post("/api/v1/gst/reconcile")
+def reconcile_gst(payload: GstReconcileRequest):
+    """Reconcile submitted sales and purchase invoices for GSTIN, duplicates, and net ITC."""
+    return reconcile_gst_invoices(payload.sales_invoices, payload.purchase_invoices)

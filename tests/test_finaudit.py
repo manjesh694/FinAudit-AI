@@ -27,8 +27,12 @@ from src.main import (
     audit_sample,
     execute_sql_analytics,
     get_sql_presets,
+    gst_sample_reconciliation,
+    reconcile_gst,
     SqlQueryRequest,
+    GstReconcileRequest,
 )
+from src.gst_reconciler import validate_gstin, reconcile_gst_invoices
 
 
 def test_clean_numeric():
@@ -226,3 +230,58 @@ def test_api_sql_console_endpoints():
     assert res["status"] == "SUCCESS"
     assert res["rows"][0]["total_rows"] == 13
     assert res["rows"][0]["net_flow"] == 60000.0
+
+
+def test_gstin_validation():
+    assert validate_gstin("29AABCM1234F1Z5") is True
+    assert validate_gstin("29aabcd9012h1z8") is True
+    assert validate_gstin("INVALID-GST") is False
+    assert validate_gstin("") is False
+
+
+def test_gst_clean_reconciliation_and_itc_carry_forward():
+    sales = [
+        {"invoice_no": "S-1", "party_name": "Buyer A", "gstin": "29AABCM1234F1Z5", "taxable_value": 50000.0, "gst_rate": 18.0, "tax_amount": 9000.0}
+    ]
+    purchases = [
+        {"invoice_no": "P-1", "party_name": "Supplier B", "gstin": "29AABCD9012H1Z8", "taxable_value": 100000.0, "gst_rate": 18.0, "tax_amount": 18000.0}
+    ]
+    res = reconcile_gst_invoices(sales, purchases)
+    assert res["gstr3b_liability"]["filing_status"] == "CLEAN_FOR_FILING"
+    assert res["gstr3b_liability"]["net_gst_payable"] == 0.0
+    assert res["gstr3b_liability"]["itc_carry_forward"] == 9000.0
+
+
+def test_gst_anomaly_detection_blocks_bad_itc():
+    sales = [
+        {"invoice_no": "S-1", "party_name": "Buyer A", "gstin": "29AABCM1234F1Z5", "taxable_value": 100000.0, "gst_rate": 18.0, "tax_amount": 18000.0}
+    ]
+    purchases = [
+        {"invoice_no": "P-1", "party_name": "Good Supplier", "gstin": "29AABCD9012H1Z8", "taxable_value": 50000.0, "gst_rate": 18.0, "tax_amount": 9000.0},
+        {"invoice_no": "P-1", "party_name": "Good Supplier", "gstin": "29AABCD9012H1Z8", "taxable_value": 50000.0, "gst_rate": 18.0, "tax_amount": 9000.0},
+        {"invoice_no": "P-2", "party_name": "Bad GSTIN Vendor", "gstin": "BAD123", "taxable_value": 10000.0, "gst_rate": 18.0, "tax_amount": 1800.0},
+        {"invoice_no": "P-3", "party_name": "Wrong Tax Vendor", "gstin": "29AACK5678G1Z2", "taxable_value": 10000.0, "gst_rate": 18.0, "tax_amount": 2500.0},
+    ]
+    res = reconcile_gst_invoices(sales, purchases)
+    types = {a["type"] for a in res["anomalies"]}
+    assert {"DUPLICATE_INVOICE", "INVALID_GSTIN", "TAX_CALCULATION_MISMATCH"}.issubset(types)
+    assert res["purchase_itc_summary"]["eligible_itc"] == 9000.0
+    assert res["purchase_itc_summary"]["blocked_itc"] == 13300.0
+    assert res["gstr3b_liability"]["net_gst_payable"] == 9000.0
+
+
+def test_api_gst_endpoints():
+    sample = gst_sample_reconciliation()
+    assert sample["status"] == "SUCCESS"
+    assert sample["gstr1_summary"]["total_output_gst"] == 41400.0
+    assert sample["purchase_itc_summary"]["eligible_itc"] == 16200.0
+    assert sample["gstr3b_liability"]["net_gst_payable"] == 25200.0
+
+    custom = reconcile_gst(
+        GstReconcileRequest(
+            sales_invoices=[{"invoice_no": "S-10", "party_name": "Client Z", "gstin": "29AABCM1234F1Z5", "taxable_value": 10000.0, "gst_rate": 18.0, "tax_amount": 1800.0}],
+            purchase_invoices=[{"invoice_no": "P-10", "party_name": "Vendor Z", "gstin": "29AABCD9012H1Z8", "taxable_value": 5000.0, "gst_rate": 18.0, "tax_amount": 900.0}],
+        )
+    )
+    assert custom["gstr3b_liability"]["net_gst_payable"] == 900.0
+    assert custom["gstr3b_liability"]["filing_status"] == "CLEAN_FOR_FILING"
