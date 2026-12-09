@@ -29,10 +29,14 @@ from src.main import (
     get_sql_presets,
     gst_sample_reconciliation,
     reconcile_gst,
+    order_sample_three_way_audit,
+    verify_orders,
     SqlQueryRequest,
     GstReconcileRequest,
+    OrderAuditRequest,
 )
 from src.gst_reconciler import validate_gstin, reconcile_gst_invoices
+from src.order_auditor import verify_three_way_match
 
 
 def test_clean_numeric():
@@ -285,3 +289,55 @@ def test_api_gst_endpoints():
     )
     assert custom["gstr3b_liability"]["net_gst_payable"] == 900.0
     assert custom["gstr3b_liability"]["filing_status"] == "CLEAN_FOR_FILING"
+
+
+def test_three_way_match_clean_approval():
+    pos = [{"po_number": "PO-1", "vendor_name": "Vendor A", "ordered_qty": 20, "unit_price": 500.0}]
+    grns = [{"grn_no": "GRN-1", "po_number": "PO-1", "received_qty": 20}]
+    invs = [{"invoice_no": "INV-1", "po_number": "PO-1", "vendor_name": "Vendor A", "billed_qty": 20, "unit_price": 500.0}]
+
+    res = verify_three_way_match(pos, grns, invs)
+    assert res["summary"]["approved_invoices"] == 1
+    assert res["summary"]["held_invoices"] == 0
+    assert res["summary"]["approved_amount"] == 10000.0
+    assert res["summary"]["audit_pass_rate_pct"] == 100.0
+
+
+def test_three_way_match_detects_shortage_price_and_duplicate():
+    pos = [
+        {"po_number": "PO-10", "vendor_name": "Vendor X", "ordered_qty": 50, "unit_price": 100.0},
+        {"po_number": "PO-11", "vendor_name": "Vendor Y", "ordered_qty": 10, "unit_price": 200.0},
+    ]
+    grns = [
+        {"grn_no": "G-1", "po_number": "PO-10", "received_qty": 40},
+        {"grn_no": "G-2", "po_number": "PO-11", "received_qty": 10},
+    ]
+    invs = [
+        {"invoice_no": "I-1", "po_number": "PO-10", "vendor_name": "Vendor X", "billed_qty": 50, "unit_price": 100.0},
+        {"invoice_no": "I-2", "po_number": "PO-11", "vendor_name": "Vendor Y", "billed_qty": 10, "unit_price": 250.0},
+        {"invoice_no": "I-2", "po_number": "PO-11", "vendor_name": "Vendor Y", "billed_qty": 10, "unit_price": 200.0},
+    ]
+
+    res = verify_three_way_match(pos, grns, invs)
+    err_types = {e["type"] for e in res["exceptions"]}
+    assert {"QUANTITY_SHORTAGE_OVERBILL", "PRICE_VARIANCE", "DUPLICATE_INVOICE_PAYMENT"}.issubset(err_types)
+    assert res["summary"]["held_invoices"] == 3
+    assert res["summary"]["approved_amount"] == 0.0
+
+
+def test_api_order_audit_endpoints():
+    sample = order_sample_three_way_audit()
+    assert sample["status"] == "SUCCESS"
+    assert sample["summary"]["approved_invoices"] == 1
+    assert sample["summary"]["held_invoices"] == 1
+    assert sample["summary"]["blocked_amount"] == 45000.0
+
+    custom = verify_orders(
+        OrderAuditRequest(
+            purchase_orders=[{"po_number": "PO-9", "vendor_name": "Supplier Z", "ordered_qty": 5, "unit_price": 1000.0}],
+            grn_records=[{"grn_no": "G-9", "po_number": "PO-9", "received_qty": 5}],
+            supplier_invoices=[{"invoice_no": "INV-9", "po_number": "PO-9", "vendor_name": "Supplier Z", "billed_qty": 5, "unit_price": 1000.0}],
+        )
+    )
+    assert custom["summary"]["approved_amount"] == 5000.0
+    assert custom["summary"]["audit_pass_rate_pct"] == 100.0

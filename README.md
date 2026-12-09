@@ -5,7 +5,7 @@
 [![Pandas](https://img.shields.io/badge/Pandas-2.x-150458.svg)](https://pandas.pydata.org/)
 [![OpenPyXL](https://img.shields.io/badge/OpenPyXL-3.1-green.svg)](https://openpyxl.readthedocs.io/)
 [![Google GenAI](https://img.shields.io/badge/Google_GenAI-Gemini_2.5-4285F4.svg)](https://ai.google.dev/)
-[![Tests](https://img.shields.io/badge/Tests-17%2F17%20Passing-brightgreen.svg)]()
+[![Tests](https://img.shields.io/badge/Tests-20%2F20%20Passing-brightgreen.svg)]()
 [![License](https://img.shields.io/badge/License-MIT-purple.svg)]()
 
 > **FinAudit AI** bridges classical **Chartered Accounting / B.Com forensic reconciliation** with modern **Python Data Engineering** and **Autonomous Agentic AI**. It automates ledger parsing, detects duplicate disbursements, flags weekend embezzlement and round-sum wire anomalies, validates bank balance sheet reconciliation, and generates audit-grade multi-tab Excel workbooks (`.xlsx`).
@@ -83,6 +83,8 @@
    - Integrates Google Gemini 2.5 Flash for unstructured invoice parsing alongside robust fallback regex engines.
 6. **Indian GST (`GSTR-1` / `GSTR-3B` / `ITC`) Reconciliation Engine:**
    - Validates 15-character Indian GSTINs, detects duplicate invoices and tax-rate mismatches, separates eligible vs. blocked Input Tax Credit (ITC), and computes net GST payable or ITC carry-forward.
+7. **3-Way Purchase Order, GRN & Invoice Audit Engine:**
+   - Cross-verifies Purchase Orders, Goods Receipt Notes (GRNs), and Supplier Invoices to flag missing POs/GRNs, quantity shortages, unit-price overcharges, and duplicate vendor billing before payout.
 
 ---
 
@@ -126,13 +128,15 @@ Open [http://127.0.0.1:8001](http://127.0.0.1:8001) in your browser to view the 
 | `/api/v1/audit/export-excel` | `POST` | Audits user file and streams generated `.xlsx` workbook |
 | `/api/v1/gst/sample` | `GET` | Runs sample GSTR-1 vs Purchase ITC reconciliation for GSTR-3B readiness |
 | `/api/v1/gst/reconcile` | `POST` | Validates GSTINs, detects duplicate/mismatched invoices, and computes Net GST Payable |
+| `/api/v1/orders/sample` | `GET` | Runs sample 3-way match audit across Purchase Orders, GRNs, and Invoices |
+| `/api/v1/orders/verify` | `POST` | Flags PO/GRN shortages, unit-price overcharges, and duplicate supplier invoices |
 
 ---
 
 ## 🧪 Test Suite Results
 
 ```
-17 passed (bank reconciliation, SQLite Window/CTE analytics, GSTIN/GSTR-3B/ITC engine, Excel export, and FastAPI endpoints)
+20 passed (bank reconciliation, SQLite Window/CTE analytics, GSTIN/GSTR-3B/ITC engine, 3-Way Order Audit, Excel export, and FastAPI endpoints)
 ```
 
 ---

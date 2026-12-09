@@ -25,6 +25,12 @@ from src.gst_reconciler import (
     SAMPLE_SALES_INVOICES,
     SAMPLE_PURCHASE_INVOICES,
 )
+from src.order_auditor import (
+    verify_three_way_match,
+    SAMPLE_PURCHASE_ORDERS,
+    SAMPLE_GRN_RECORDS,
+    SAMPLE_SUPPLIER_INVOICES,
+)
 
 app = FastAPI(
     title=APP_TITLE,
@@ -66,6 +72,12 @@ class SqlQueryRequest(BaseModel):
 class GstReconcileRequest(BaseModel):
     sales_invoices: List[Dict[str, Any]]
     purchase_invoices: List[Dict[str, Any]]
+
+
+class OrderAuditRequest(BaseModel):
+    purchase_orders: List[Dict[str, Any]]
+    grn_records: List[Dict[str, Any]]
+    supplier_invoices: List[Dict[str, Any]]
 
 
 def _read_uploaded_table(filename: str, contents: bytes) -> pd.DataFrame:
@@ -204,18 +216,6 @@ def export_sample_excel():
     )
 
 
-@app.get("/api/v1/gst/sample")
-def gst_sample_reconciliation():
-    """Run sample GSTR-1 vs Purchase ITC reconciliation for GSTR-3B readiness."""
-    return reconcile_gst_invoices(SAMPLE_SALES_INVOICES, SAMPLE_PURCHASE_INVOICES)
-
-
-@app.post("/api/v1/gst/reconcile")
-def reconcile_gst(payload: GstReconcileRequest):
-    """Reconcile submitted sales and purchase invoices for GSTIN, duplicates, and net ITC."""
-    return reconcile_gst_invoices(payload.sales_invoices, payload.purchase_invoices)
-
-
 @app.post("/api/v1/audit/export-excel")
 async def export_uploaded_excel(
     file: UploadFile = File(...),
@@ -251,3 +251,15 @@ def gst_sample_reconciliation():
 def reconcile_gst(payload: GstReconcileRequest):
     """Reconcile submitted sales and purchase invoices for GSTIN, duplicates, and net ITC."""
     return reconcile_gst_invoices(payload.sales_invoices, payload.purchase_invoices)
+
+
+@app.get("/api/v1/orders/sample")
+def order_sample_three_way_audit():
+    """Run sample 3-way match audit across Purchase Orders, GRNs, and Supplier Invoices."""
+    return verify_three_way_match(SAMPLE_PURCHASE_ORDERS, SAMPLE_GRN_RECORDS, SAMPLE_SUPPLIER_INVOICES)
+
+
+@app.post("/api/v1/orders/verify")
+def verify_orders(payload: OrderAuditRequest):
+    """Audit supplier invoices against Purchase Orders and GRNs to catch shortages or overbilling."""
+    return verify_three_way_match(payload.purchase_orders, payload.grn_records, payload.supplier_invoices)
